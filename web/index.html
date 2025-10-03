@@ -1,0 +1,108 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>MtaaCaseboard</title>
+  <style>
+    body{font:14px system-ui,Arial;margin:24px;background:#fafafa}
+    h1{margin:0 0 12px}
+    #status{margin:8px 0;padding:8px;background:#eef;border:1px solid #ccd;display:none}
+    form{margin:16px 0;display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px}
+    input,button{padding:8px}
+    table{border-collapse:collapse;width:100%;background:#fff}
+    th,td{border:1px solid #ddd;padding:8px;vertical-align:top}
+    th{background:#f6f6f6;text-align:left}
+  </style>
+</head>
+<body>
+  <h1>Tangasia Community Live Issues</h1>
+
+  <div id="status"></div>
+
+  <form id="f">
+    <input name="description" placeholder="Description" required>
+    <input name="location" placeholder="Location" required>
+    <input name="zone" placeholder="Zone (e.g. Makutano)">
+    <input name="created_at" placeholder="YYYY-MM-DD HH:MM (optional)">
+    <button type="submit">Report</button>
+  </form>
+
+  <p>
+    <button id="reload">Reload</button>
+    <small>from <code>/issues/</code></small>
+  </p>
+
+  <table id="t">
+    <thead>
+      <tr>
+        <th>ID</th><th>Created</th><th>Zone</th><th>Location</th>
+        <th>Category</th><th>Urgency</th><th>Status</th>
+        <th>Agent</th><th>Description</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const statusBox = document.getElementById('status');
+    function showStatus(msg, ok=true){
+      statusBox.textContent = msg;
+      statusBox.style.display = 'block';
+      statusBox.style.background = ok ? '#eef' : '#fee';
+      statusBox.style.borderColor = ok ? '#ccd' : '#f99';
+    }
+
+    async function load(){
+      try {
+        const res = await fetch('/issues/?_=' + Date.now());
+        if (!res.ok) throw new Error(res.status + ' ' + res.statusText + ' (GET /issues/)');
+        const data = await res.json();
+        const tb = document.querySelector('#t tbody'); tb.innerHTML='';
+        for(const c of (data||[])){
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${c.id ?? ''}</td>
+            <td>${c.created_at ?? ''}</td>
+            <td>${c.zone ?? ''}</td>
+            <td>${c.location ?? ''}</td>
+            <td>${c.category ?? ''}</td>
+            <td>${c.urgency ?? ''}</td>
+            <td>${c.status ?? ''}</td>
+            <td>${c.agent ?? ''}</td>
+            <td>${c.description ?? ''}</td>
+          `;
+          tb.appendChild(tr);
+        }
+        showStatus(`Loaded ${data.length || 0} issues.`, true);
+      } catch (err) {
+        showStatus('Error loading issues: ' + err.message, false);
+      }
+    }
+
+    document.getElementById('reload').onclick = load;
+
+    document.getElementById('f').onsubmit = async (e)=>{
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+      try {
+        const res = await fetch('/issues/', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+        if(!res.ok){
+          const txt = await res.text();
+          throw new Error(res.status + ' ' + res.statusText + ' (POST /issues/): ' + txt);
+        }
+        e.target.reset();
+        showStatus('Issue submitted.', true);
+        load();
+      } catch (err) {
+        showStatus('Error submitting issue: ' + err.message, false);
+      }
+    };
+
+    load();
+  </script>
+</body>
+</html>
